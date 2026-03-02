@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Cocokkan Cinta 💖</title>
+    <!-- Memuat Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Mencegah highlight biru saat elemen disentuh/diklik di HP */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Menghindari zoom pada double tap di iOS */
+        button {
+            touch-action: manipulation;
+        }
+        /* Padding aman untuk HP dengan Poni / Notch (iPhone modern) */
+        .safe-padding {
+            padding-top: max(env(safe-area-inset-top), 0.25rem);
+            padding-bottom: max(env(safe-area-inset-bottom), 0.25rem);
+            padding-left: max(env(safe-area-inset-left), 0.25rem);
+            padding-right: max(env(safe-area-inset-right), 0.25rem);
+        }
+    </style>
+</head>
+<body class="bg-rose-900 selection:bg-pink-300 overflow-hidden h-[100dvh] w-screen flex flex-col items-center select-none safe-padding">
+
+    <!-- Container Utama -->
+    <div class="h-full w-full max-w-4xl flex flex-col items-center p-1 md:p-4 font-sans text-slate-800 relative">
+        
+        <!-- HEADER (Bagian Atas) -->
+        <div class="flex-none w-full max-w-lg text-center flex flex-col items-center pt-1 mb-1 md:mb-3">
+            <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold text-pink-200 mb-1 md:mb-2 tracking-tight drop-shadow-md">
+                Cocokkan Cinta 💖
+            </h1>
+            
+            <!-- Papan Skor -->
+            <div id="score-board" class="hidden flex justify-between items-center bg-pink-100 px-3 md:px-6 py-1 md:py-2 rounded-full shadow-lg border-[3px] md:border-4 border-pink-300 w-full transition-opacity duration-300">
+                <div class="flex flex-col text-center flex-1">
+                    <span class="text-[9px] sm:text-[10px] md:text-xs uppercase font-black text-rose-400 tracking-wider">Level 🌟</span>
+                    <span id="score-level" class="text-base sm:text-lg md:text-xl font-black text-rose-700 leading-tight">1</span>
+                </div>
+                <div class="flex flex-col text-center flex-1 border-l border-r border-pink-300 px-1">
+                    <span class="text-[9px] sm:text-[10px] md:text-xs uppercase font-black text-rose-400 tracking-wider">Langkah 🐾</span>
+                    <span id="score-moves" class="text-base sm:text-lg md:text-xl font-black text-rose-700 leading-tight">0</span>
+                </div>
+                <div class="flex flex-col text-center flex-1">
+                    <span class="text-[9px] sm:text-[10px] md:text-xs uppercase font-black text-rose-400 tracking-wider">Cocok 💘</span>
+                    <span id="score-matches" class="text-base sm:text-lg md:text-xl font-black text-rose-700 leading-tight">0/0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- AREA PERMAINAN (Bagian Tengah/Bawah) -->
+        <div class="flex-1 w-full relative flex flex-col items-center justify-center min-h-0 min-w-0 pb-1">
+            
+            <!-- 1. LAYAR AWAL (START) -->
+            <div id="start-screen" class="absolute inset-0 z-10 flex flex-col items-center justify-center w-[95%] max-w-sm m-auto h-fit bg-pink-100/95 backdrop-blur-sm rounded-3xl p-6 sm:p-8 text-center border-4 border-pink-300 shadow-2xl transition-all duration-300 scale-100 opacity-100">
+                <div class="text-4xl sm:text-5xl mb-4 animate-bounce">🎀</div>
+                <h2 class="text-xl sm:text-2xl font-black text-rose-600 mb-2">Siap Mengingat?</h2>
+                <p class="text-rose-500 mb-6 font-medium text-xs sm:text-sm md:text-base">
+                    Kamu punya waktu 3 detik untuk mengingat posisi semua kartu sebelum ditutup!
+                </p>
+                <button onclick="startGame(1)" class="w-full py-3 sm:py-4 bg-rose-500 hover:bg-rose-600 text-white font-black text-lg sm:text-xl rounded-full transition-all shadow-[0_6px_0_rgb(159,18,57)] active:translate-y-1 active:shadow-[0_2px_0_rgb(159,18,57)] outline-none">
+                    MULAI MAIN ✨
+                </button>
+            </div>
+
+            <!-- 2. LAYAR PREVIEW & BERMAIN -->
+            <div id="game-board" class="hidden absolute inset-0 w-full h-full flex-col items-stretch justify-stretch opacity-0 transition-opacity duration-300">
+                
+                <!-- Indikator Waktu Mengingat -->
+                <div id="preview-timer" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-rose-500 text-white px-5 sm:px-6 py-2 sm:py-3 rounded-full font-black text-base sm:text-lg md:text-xl animate-pulse shadow-2xl z-20 border-[3px] md:border-4 border-pink-200 text-center whitespace-nowrap">
+                    Ingat posisinya! (3s) 👀
+                </div>
+
+                <!-- Grid Kartu (Dibuat meregang sepenuhnya / stretch ke semua sudut) -->
+                <div id="cards-grid" class="w-full h-full grid gap-1 sm:gap-2 min-h-0 min-w-0 p-1 place-content-stretch place-items-stretch">
+                    <!-- Kartu akan di-generate oleh JavaScript di sini -->
+                </div>
+            </div>
+
+            <!-- 3. LAYAR MENANG (NEXT LEVEL) -->
+            <div id="win-screen" class="hidden absolute inset-0 z-50 flex-col items-center justify-center bg-pink-100/95 backdrop-blur-md rounded-3xl p-6 text-center border-4 border-pink-300 shadow-2xl w-[90%] max-w-sm m-auto h-fit opacity-0 transition-opacity duration-500">
+                <div class="text-5xl mb-4 animate-bounce">💖</div>
+                <h2 id="win-title" class="text-2xl md:text-3xl font-black text-rose-600 mb-2">Level Selesai!</h2>
+                <p class="text-rose-500 mb-6 font-medium text-sm md:text-base">
+                    Yeay! Kamu hebat bisa mencocokkan semuanya. Siap untuk tantangan selanjutnya?
+                </p>
+                <div class="flex flex-col sm:flex-row gap-3 w-full">
+                    <button onclick="backToStart()" class="w-full py-3 bg-pink-300 hover:bg-pink-400 text-rose-800 font-bold rounded-full transition-all active:scale-95 outline-none">
+                        KEMBALI
+                    </button>
+                    <button id="next-level-btn" onclick="startNextLevel()" class="w-full py-3 bg-rose-500 hover:bg-rose-600 text-white font-black rounded-full transition-all shadow-[0_4px_0_rgb(159,18,57)] active:translate-y-1 active:shadow-[0_1px_0_rgb(159,18,57)] outline-none">
+                        LANJUT ✨
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Script Logika Permainan -->
+    <script>
+        // Kumpulan emoji
+        const EMOJIS_POOL = ['🍓', '🧸', '🎀', '🌸', '🍰', '✨', '🥺', '💌', '🐰', '🍒', '🦋', '🍬', '🍡', '🌷', '💝'];
+
+        // State Permainan
+        let gameState = 'start'; 
+        let currentLevel = 1;
+        let cards = [];
+        let flippedIndexes = [];
+        let matches = 0;
+        let moves = 0;
+        let isLocked = false;
+        let previewTime = 0;
+        let timerInterval = null;
+
+        // Referensi Elemen DOM
+        const elScoreBoard = document.getElementById('score-board');
+        const elStartScreen = document.getElementById('start-screen');
+        const elGameBoard = document.getElementById('game-board');
+        const elWinScreen = document.getElementById('win-screen');
+        const elCardsGrid = document.getElementById('cards-grid');
+        const elPreviewTimer = document.getElementById('preview-timer');
+        
+        function shuffleArray(array) {
+            let newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        }
+
+        function updateScreens() {
+            elStartScreen.classList.add('hidden');
+            elGameBoard.classList.add('hidden');
+            elGameBoard.classList.remove('flex');
+            elWinScreen.classList.add('hidden');
+            elWinScreen.classList.remove('flex');
+            elWinScreen.classList.add('opacity-0'); 
+
+            if (gameState === 'start') {
+                elScoreBoard.classList.add('hidden');
+                elStartScreen.classList.remove('hidden');
+            } else if (gameState === 'preview' || gameState === 'playing') {
+                elScoreBoard.classList.remove('hidden');
+                elGameBoard.classList.remove('hidden');
+                elGameBoard.classList.add('flex');
+                setTimeout(() => elGameBoard.classList.remove('opacity-0'), 50);
+            } else if (gameState === 'won') {
+                elScoreBoard.classList.remove('hidden');
+                elGameBoard.classList.remove('hidden');
+                elGameBoard.classList.add('flex');
+                elWinScreen.classList.remove('hidden');
+                elWinScreen.classList.add('flex');
+                setTimeout(() => elWinScreen.classList.remove('opacity-0'), 50);
+            }
+        }
+
+        function updateScoreBoard() {
+            document.getElementById('score-level').innerText = currentLevel;
+            document.getElementById('score-moves').innerText = moves;
+            document.getElementById('score-matches').innerText = `${matches}/${cards.length / 2}`;
+        }
+
+        // ALGORITMA GRID PINTAR: Mengira formasi paling optimum tanpa ruang kosong
+        function applyGridDimensions() {
+            if (cards.length === 0) return;
+            const gridEl = document.getElementById('cards-grid');
+            const boardEl = document.getElementById('game-board');
+            
+            // Buang template grid sementara untuk mendapatkan ukuran skrin tulen
+            gridEl.style.gridTemplateColumns = '';
+            gridEl.style.gridTemplateRows = '';
+            
+            // Dapatkan dimensi ruang permainan yang tersedia
+            let W = boardEl.clientWidth;
+            let H = boardEl.clientHeight;
+            
+            // Fallback jika dimensi 0 (contohnya semasa transisi skrin)
+            if (W === 0 || H === 0) {
+                W = window.innerWidth;
+                H = window.innerHeight * 0.75;
+            }
+
+            let totalCards = cards.length;
+            let bestSize = 0;
+            let bestCols = 1;
+            let bestRows = totalCards;
+            let minEmptyCells = totalCards;
+
+            // Uji semua kemungkinan formasi baris x lajur untuk memaksimumkan saiz kad
+            for (let cols = 1; cols <= totalCards; cols++) {
+                let rows = Math.ceil(totalCards / cols);
+                let emptyCells = (cols * rows) - totalCards;
+                
+                let cellW = W / cols;
+                let cellH = H / rows;
+                // Kita cari saiz kad yang paling besar agar memenuhi skrin
+                let size = Math.min(cellW, cellH);
+
+                // Pilih saiz paling besar, ATAU jika saiz sama, pilih yang ruang kosongnya paling sikit
+                if (size > bestSize || (size === bestSize && emptyCells < minEmptyCells)) {
+                    bestSize = size;
+                    bestCols = cols;
+                    bestRows = rows;
+                    minEmptyCells = emptyCells;
+                }
+            }
+
+            // Terapkan formasi matematik ke CSS Grid dengan unit 1fr (fractional) 
+            // supaya meregang (stretch) sepenuhnya hingga ke bucu skrin
+            gridEl.style.gridTemplateColumns = `repeat(${bestCols}, minmax(0, 1fr))`;
+            gridEl.style.gridTemplateRows = `repeat(${bestRows}, minmax(0, 1fr))`;
+        }
+
+        // Auto-update saat layar diputar (HP) atau ukuran window diubah (Komputer)
+        window.addEventListener('resize', () => {
+            if (gameState !== 'start') {
+                applyGridDimensions();
+            }
+        });
+
+        function initLevel(levelNumber) {
+            currentLevel = levelNumber;
+            const pairsCount = Math.min(2 + currentLevel, EMOJIS_POOL.length);
+            const activeEmojis = EMOJIS_POOL.slice(0, pairsCount);
+            
+            const pairedEmojis = [...activeEmojis, ...activeEmojis];
+            const shuffledEmojis = shuffleArray(pairedEmojis);
+            
+            cards = shuffledEmojis.map((emoji, index) => ({
+                id: index,
+                emoji: emoji,
+                isFlipped: false,
+                isMatched: false,
+            }));
+
+            flippedIndexes = [];
+            matches = 0;
+            moves = 0;
+            isLocked = true;
+            gameState = 'preview';
+            previewTime = 3;
+
+            if (timerInterval) clearInterval(timerInterval);
+
+            // TAMPILKAN SKRIN DULU (Supaya algoritma boleh ukur saiz skrin sebenar)
+            updateScreens();
+            
+            updateScoreBoard();
+            buildCardsDOM(); // Bina grid menggunakan algoritma pintar
+            updateAllCardsUI();
+
+            elPreviewTimer.classList.remove('hidden');
+            elPreviewTimer.innerText = `Ingat posisinya! (${previewTime}s) 👀`;
+
+            timerInterval = setInterval(() => {
+                previewTime--;
+                if (previewTime > 0) {
+                    elPreviewTimer.innerText = `Ingat posisinya! (${previewTime}s) 👀`;
+                } else {
+                    clearInterval(timerInterval);
+                    elPreviewTimer.classList.add('hidden');
+                    gameState = 'playing';
+                    isLocked = false;
+                    updateAllCardsUI();
+                }
+            }, 1000);
+        }
+
+        function buildCardsDOM() {
+            elCardsGrid.innerHTML = ''; 
+
+            cards.forEach((card, index) => {
+                const btn = document.createElement('button');
+                btn.id = `card-btn-${index}`;
+                btn.onclick = () => handleCardClick(index);
+                
+                // KAD AKAN MEMBESAR DAN MEREGANG (STRETCH) MENGIKUT KOTAK GRID
+                btn.innerHTML = `
+                    <div class="relative w-full h-full flex items-center justify-center pointer-events-none" style="container-type: size;">
+                        <svg id="card-svg-${index}" viewBox="0 0 24 24" class="absolute inset-0 w-full h-full drop-shadow-xl transition-colors duration-300">
+                            <path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                        </svg>
+                        <div id="card-emoji-${index}" class="absolute inset-0 flex items-center justify-center -translate-y-[10%] transition-opacity duration-300">
+                            <span style="font-size: 40cqmin;" class="drop-shadow-sm leading-none">${card.emoji}</span>
+                        </div>
+                        <div id="card-question-${index}" class="absolute inset-0 flex items-center justify-center -translate-y-[10%] text-rose-500/50 font-black transition-opacity duration-300">
+                            <span style="font-size: 30cqmin;">?</span>
+                        </div>
+                    </div>
+                `;
+                elCardsGrid.appendChild(btn);
+            });
+            
+            // Terapkan formasi grid PINTAR setelah butang dibina
+            applyGridDimensions();
+        }
+
+        function updateCardUI(index) {
+            const card = cards[index];
+            const isRevealed = card.isMatched || card.isFlipped || gameState === 'preview';
+            
+            const btn = document.getElementById(`card-btn-${index}`);
+            const svg = document.getElementById(`card-svg-${index}`);
+            const emoji = document.getElementById(`card-emoji-${index}`);
+            const question = document.getElementById(`card-question-${index}`);
+
+            if (!btn || !svg || !emoji || !question) return;
+
+            btn.className = `relative w-full h-full flex items-center justify-center transition-all duration-300 outline-none p-0.5 sm:p-1 min-h-0 min-w-0 ${card.isMatched ? 'opacity-50 scale-90' : (gameState === 'playing' ? 'hover:scale-105 active:scale-95' : '')}`;
+            btn.disabled = (gameState !== 'playing' || isLocked);
+
+            svg.className = `absolute inset-0 w-full h-full drop-shadow-xl transition-colors duration-300 ${isRevealed ? 'text-pink-100' : 'text-pink-300 hover:text-pink-400'}`;
+
+            emoji.className = `absolute inset-0 flex items-center justify-center -translate-y-[10%] transition-opacity duration-300 ${isRevealed ? 'opacity-100' : 'opacity-0'}`;
+            question.className = `absolute inset-0 flex items-center justify-center -translate-y-[10%] text-rose-500/50 font-black transition-opacity duration-300 ${isRevealed ? 'opacity-0' : 'opacity-100'}`;
+        }
+
+        function updateAllCardsUI() {
+            for (let i = 0; i < cards.length; i++) {
+                updateCardUI(i);
+            }
+        }
+
+        function handleCardClick(index) {
+            if (gameState !== 'playing' || isLocked) return;
+            if (flippedIndexes.includes(index)) return; 
+            if (cards[index].isFlipped || cards[index].isMatched) return;
+
+            cards[index].isFlipped = true;
+            flippedIndexes.push(index);
+            updateCardUI(index);
+
+            if (flippedIndexes.length === 2) {
+                isLocked = true;
+                moves++;
+                updateScoreBoard();
+
+                const index1 = flippedIndexes[0];
+                const index2 = flippedIndexes[1];
+
+                if (cards[index1].emoji === cards[index2].emoji) {
+                    setTimeout(() => {
+                        if (cards[index1] && cards[index2]) {
+                            cards[index1].isMatched = true;
+                            cards[index2].isMatched = true;
+                            updateCardUI(index1);
+                            updateCardUI(index2);
+                            
+                            flippedIndexes = [];
+                            matches++;
+                            updateScoreBoard();
+                            isLocked = false;
+                            checkWinCondition();
+                        }
+                    }, 500);
+                } else {
+                    setTimeout(() => {
+                        if (cards[index1] && cards[index2]) {
+                            cards[index1].isFlipped = false;
+                            cards[index2].isFlipped = false;
+                            updateCardUI(index1);
+                            updateCardUI(index2);
+                            
+                            flippedIndexes = [];
+                            isLocked = false;
+                        }
+                    }, 800);
+                }
+            }
+        }
+
+        function checkWinCondition() {
+            const pairsCount = cards.length / 2;
+            if (matches === pairsCount && matches > 0) {
+                gameState = 'won';
+                
+                document.getElementById('win-title').innerText = `Level ${currentLevel} Selesai!`;
+                
+                setTimeout(() => {
+                    updateScreens();
+                    updateAllCardsUI();
+                }, 500);
+            }
+        }
+
+        window.startGame = function(level) {
+            initLevel(level);
+        };
+
+        window.startNextLevel = function() {
+            initLevel(currentLevel + 1);
+        };
+
+        window.backToStart = function() {
+            gameState = 'start';
+            elGameBoard.classList.add('opacity-0');
+            elWinScreen.classList.add('opacity-0');
+            setTimeout(() => {
+                updateScreens();
+            }, 300); 
+        };
+    </script>
+</body>
+</html>
