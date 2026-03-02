@@ -22,6 +22,17 @@
             padding-left: max(env(safe-area-inset-left), 0.25rem);
             padding-right: max(env(safe-area-inset-right), 0.25rem);
         }
+        /* OPTIMASI: CSS 3D Hardware Acceleration (Bebas Lag) */
+        .preserve-3d {
+            transform-style: preserve-3d;
+        }
+        .backface-hidden {
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
     </style>
 </head>
 <body class="bg-rose-900 selection:bg-pink-300 overflow-hidden h-[100dvh] w-screen flex flex-col items-center select-none safe-padding">
@@ -116,6 +127,7 @@
         let isLocked = false;
         let previewTime = 0;
         let timerInterval = null;
+        let gameTimeouts = []; // Array untuk melacak timeout agar tidak nge-bug saat reset cepat
 
         // Referensi Elemen DOM
         const elScoreBoard = document.getElementById('score-board');
@@ -166,6 +178,12 @@
             document.getElementById('score-matches').innerText = `${matches}/${cards.length / 2}`;
         }
 
+        // Membersihkan antrean waktu agar klik tidak bertabrakan (mencegah bug)
+        function clearAllTimeouts() {
+            gameTimeouts.forEach(clearTimeout);
+            gameTimeouts = [];
+        }
+
         // ALGORITMA GRID PINTAR: Mengira formasi paling optimum tanpa ruang kosong
         function applyGridDimensions() {
             if (cards.length === 0) return;
@@ -211,9 +229,6 @@
                 }
             }
 
-            // OPTIMASI: Simpan ukuran untuk font-size dinamis ke variabel CSS (jauh lebih ringan dari container-queries)
-            gridEl.style.setProperty('--card-size', `${Math.floor(bestSize)}px`);
-
             // Terapkan formasi matematik ke CSS Grid dengan unit 1fr (fractional) 
             // supaya meregang (stretch) sepenuhnya hingga ke bucu skrin
             gridEl.style.gridTemplateColumns = `repeat(${bestCols}, minmax(0, 1fr))`;
@@ -232,6 +247,7 @@
         });
 
         function initLevel(levelNumber) {
+            clearAllTimeouts(); // Bersihkan sisa animasi jika reset cepat untuk cegah bug
             currentLevel = levelNumber;
             const pairsCount = Math.min(2 + currentLevel, EMOJIS_POOL.length);
             const activeEmojis = EMOJIS_POOL.slice(0, pairsCount);
@@ -285,19 +301,20 @@
             cards.forEach((card, index) => {
                 const btn = document.createElement('button');
                 btn.id = `card-btn-${index}`;
+                btn.className = 'w-full h-full p-0.5 sm:p-1 outline-none relative perspective-1000 transform-gpu transition-all duration-300 active:scale-95';
                 btn.onclick = () => handleCardClick(index);
                 
-                // OPTIMASI: Hapus container-queries & drop-shadow SVG berat. Gunakan var(--card-size) dan transform-gpu
+                // OPTIMASI TOTAL: Hapus SVG berat, ganti dengan CSS div polos dan animasi 3D murni GPU.
+                // Teks otomatis menyesuaikan ukuran div ayah (stretching).
                 btn.innerHTML = `
-                    <div class="relative w-full h-full flex items-center justify-center pointer-events-none transform-gpu">
-                        <svg id="card-svg-${index}" viewBox="0 0 24 24" class="absolute inset-0 w-full h-full transition-colors duration-200">
-                            <path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                        </svg>
-                        <div id="card-emoji-${index}" class="absolute inset-0 flex items-center justify-center -translate-y-[10%] transition-opacity duration-200">
-                            <span style="font-size: calc(var(--card-size, 50px) * 0.35);" class="leading-none transform-gpu">${card.emoji}</span>
+                    <div id="card-inner-${index}" class="w-full h-full relative preserve-3d transition-transform duration-300 ease-out shadow-sm rounded-xl sm:rounded-2xl">
+                        <!-- Bagian Belakang (Tanda Tanya) -->
+                        <div class="absolute inset-0 bg-pink-300 border-2 sm:border-4 border-pink-400 rounded-xl sm:rounded-2xl flex items-center justify-center backface-hidden">
+                            <span class="text-rose-500/50 font-black text-2xl sm:text-4xl md:text-5xl drop-shadow-sm">?</span>
                         </div>
-                        <div id="card-question-${index}" class="absolute inset-0 flex items-center justify-center -translate-y-[10%] text-rose-500/50 font-black transition-opacity duration-200">
-                            <span style="font-size: calc(var(--card-size, 50px) * 0.25);" class="transform-gpu">?</span>
+                        <!-- Bagian Depan (Emoji) -->
+                        <div class="absolute inset-0 bg-pink-100 border-2 sm:border-4 border-pink-300 rounded-xl sm:rounded-2xl flex items-center justify-center backface-hidden rotate-y-180">
+                            <span class="text-3xl sm:text-5xl md:text-6xl drop-shadow-md leading-none">${card.emoji}</span>
                         </div>
                     </div>
                 `;
@@ -310,23 +327,26 @@
 
         function updateCardUI(index) {
             const card = cards[index];
-            const isRevealed = card.isMatched || card.isFlipped || gameState === 'preview';
-            
+            const inner = document.getElementById(`card-inner-${index}`);
             const btn = document.getElementById(`card-btn-${index}`);
-            const svg = document.getElementById(`card-svg-${index}`);
-            const emoji = document.getElementById(`card-emoji-${index}`);
-            const question = document.getElementById(`card-question-${index}`);
 
-            if (!btn || !svg || !emoji || !question) return;
+            if (!inner || !btn) return;
 
-            // OPTIMASI: Ganti transition-all dengan transition-transform (mempercepat render)
-            btn.className = `relative w-full h-full flex items-center justify-center transition-transform duration-200 outline-none p-0.5 sm:p-1 min-h-0 min-w-0 transform-gpu ${card.isMatched ? 'opacity-50 scale-90' : (gameState === 'playing' ? 'hover:scale-105 active:scale-95' : '')}`;
-            btn.disabled = (gameState !== 'playing' || isLocked);
+            const isRevealed = card.isMatched || card.isFlipped || gameState === 'preview';
 
-            svg.className = `absolute inset-0 w-full h-full transition-colors duration-200 ${isRevealed ? 'text-pink-100' : 'text-pink-300'}`;
+            // Putar kartu pakai GPU murni (0 lag)
+            if (isRevealed) {
+                inner.style.transform = 'rotateY(180deg)';
+            } else {
+                inner.style.transform = 'rotateY(0deg)';
+            }
 
-            emoji.className = `absolute inset-0 flex items-center justify-center -translate-y-[10%] transition-opacity duration-200 ${isRevealed ? 'opacity-100' : 'opacity-0'}`;
-            question.className = `absolute inset-0 flex items-center justify-center -translate-y-[10%] text-rose-500/50 font-black transition-opacity duration-200 ${isRevealed ? 'opacity-0' : 'opacity-100'}`;
+            // Jika cocok, redupkan
+            if (card.isMatched) {
+                btn.style.opacity = '0.5';
+                btn.style.pointerEvents = 'none';
+                inner.style.transform = 'rotateY(180deg) scale(0.95)';
+            }
         }
 
         function updateAllCardsUI() {
@@ -336,16 +356,17 @@
         }
 
         function handleCardClick(index) {
-            if (gameState !== 'playing' || isLocked) return;
-            if (flippedIndexes.includes(index)) return; 
-            if (cards[index].isFlipped || cards[index].isMatched) return;
+            // CEGAH BUG: Tolak klik jika sedang di-lock, game belum main, atau kartu sudah terbuka
+            if (isLocked || gameState !== 'playing') return;
+            const card = cards[index];
+            if (card.isFlipped || card.isMatched) return;
 
-            cards[index].isFlipped = true;
+            card.isFlipped = true;
             flippedIndexes.push(index);
             updateCardUI(index);
 
             if (flippedIndexes.length === 2) {
-                isLocked = true;
+                isLocked = true; // Kunci board SEBELUM proses logika berjalan agar tidak bisa spam klik
                 moves++;
                 updateScoreBoard();
 
@@ -353,32 +374,30 @@
                 const index2 = flippedIndexes[1];
 
                 if (cards[index1].emoji === cards[index2].emoji) {
-                    setTimeout(() => {
-                        if (cards[index1] && cards[index2]) {
-                            cards[index1].isMatched = true;
-                            cards[index2].isMatched = true;
-                            updateCardUI(index1);
-                            updateCardUI(index2);
-                            
-                            flippedIndexes = [];
-                            matches++;
-                            updateScoreBoard();
-                            isLocked = false;
-                            checkWinCondition();
-                        }
-                    }, 500);
+                    const t = setTimeout(() => {
+                        cards[index1].isMatched = true;
+                        cards[index2].isMatched = true;
+                        updateCardUI(index1);
+                        updateCardUI(index2);
+                        
+                        flippedIndexes = [];
+                        matches++;
+                        updateScoreBoard();
+                        isLocked = false;
+                        checkWinCondition();
+                    }, 400); // Dipercepat agar responsif
+                    gameTimeouts.push(t);
                 } else {
-                    setTimeout(() => {
-                        if (cards[index1] && cards[index2]) {
-                            cards[index1].isFlipped = false;
-                            cards[index2].isFlipped = false;
-                            updateCardUI(index1);
-                            updateCardUI(index2);
-                            
-                            flippedIndexes = [];
-                            isLocked = false;
-                        }
-                    }, 800);
+                    const t = setTimeout(() => {
+                        cards[index1].isFlipped = false;
+                        cards[index2].isFlipped = false;
+                        updateCardUI(index1);
+                        updateCardUI(index2);
+                        
+                        flippedIndexes = [];
+                        isLocked = false; // Buka kunci setelah animasi selesai
+                    }, 700); // Cukup waktu untuk melihat kartu yang salah
+                    gameTimeouts.push(t);
                 }
             }
         }
